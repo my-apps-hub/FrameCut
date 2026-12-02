@@ -1,0 +1,6 @@
+{
+  "name": "FrameCut",
+  "description": "FrameCut — Precision manual motion graphics and kinetic typography studio with Arabic RTL support, custom fonts, keyframe timeline, Bezier graph editor, masks, cinematic FX, and pro export pipelines.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

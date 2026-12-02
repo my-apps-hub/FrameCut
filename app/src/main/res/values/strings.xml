@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">FrameCut</string>
+    <string name="toolbar_title">FRAMECUT</string>
+    <string name="tool_select">Select (V)</string>
+    <string name="tool_pivot">Pivot (Y)</string>
+    <string name="tool_pan">Pan (Space)</string>
+    <string name="toggle_guides">Safe Guides</string>
+    <string name="toggle_checker">Transparency</string>
+    <string name="toggle_snap">Snapping</string>
+    <string name="panel_layers">Layers</string>
+    <string name="panel_inspector">Inspector</string>
+    <string name="panel_timeline">Timeline</string>
+    <string name="panel_graph">Bezier Graph</string>
+    <string name="add_text_layer">Text</string>
+    <string name="add_shape_layer">Shape</string>
+    <string name="add_null_layer">Null</string>
+    <string name="split_words">Split into Words</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_prev_frame">Previous Frame</string>
+    <string name="action_next_frame">Next Frame</string>
+    <string name="action_project_json">Project JSON</string>
+    <string name="action_reset_scene">Reset Scene</string>
+    <string name="cd_play_pause">Play or pause timeline</string>
+    <string name="cd_step_back">Step back one frame</string>
+    <string name="cd_step_forward">Step forward one frame</string>
+    <string name="cd_toggle_visibility">Toggle layer visibility</string>
+    <string name="cd_toggle_lock">Toggle layer lock</string>
+    <string name="cd_delete_layer">Delete layer</string>
+    <string name="cd_duplicate_layer">Duplicate layer</string>
+    <string name="cd_zoom_in">Zoom in canvas</string>
+    <string name="cd_zoom_out">Zoom out canvas</string>
+    <string name="cd_zoom_fit">Fit canvas to viewport</string>
+    <string name="cd_close_panel">Close panel</string>
+    <string name="cd_expand_track">Expand or collapse track</string>
+    <string name="cd_keyframe_stopwatch">Toggle keyframe at current frame</string>
+</resources>

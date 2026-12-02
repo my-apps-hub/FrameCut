@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!--
+        FrameCut minimal cinematic emblem strictly centered inside the 66dp safe zone (21..87):
+        - Crisp geometric 16:9 cinema frame sliced cleanly along a precision diagonal cut
+        - Subtle top-right offset conveying kinetic motion / slice split
+        - Amber (#F59E0B) keyframe diamond anchored on the cut axis
+    -->
+
+    <!-- Upper-left half of the sliced cinema frame -->
+    <path
+        android:fillColor="#ECEEF2"
+        android:pathData="M25,35 C25,32.8 26.8,31 29,31 L67.5,31 L62.5,37 L31,37 L31,66.5 L25,72.5 Z" />
+
+    <!-- Lower-right half of the sliced cinema frame (shifted slightly for kinetic slice separation) -->
+    <path
+        android:fillColor="#C6CBD6"
+        android:pathData="M83,73 C83,75.2 81.2,77 79,77 L40.5,77 L45.5,71 L77,71 L77,41.5 L83,35.5 Z" />
+
+    <!-- Precision viewfinder corner micro-ticks inside safe zone -->
+    <path
+        android:fillColor="#4B5263"
+        android:pathData="M35,41h6v2h-4v4h-2z" />
+    <path
+        android:fillColor="#4B5263"
+        android:pathData="M73,67h-6v-2h4v-4h2z" />
+
+    <!-- Subtle diagonal cut line spanning the sliced frame -->
+    <path
+        android:strokeColor="#3A404F"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:pathData="M34,74 L74,34" />
+
+    <!-- Signature amber keyframe diamond centered at (54, 54) -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M54,44.5 L63.5,54 L54,63.5 L44.5,54 Z" />
+
+    <!-- Crisp dark inner diamond core for precision jewel/keyframe finish -->
+    <path
+        android:fillColor="#0D0E11"
+        android:pathData="M54,49.8 L58.2,54 L54,58.2 L49.8,54 Z" />
+</vector>
