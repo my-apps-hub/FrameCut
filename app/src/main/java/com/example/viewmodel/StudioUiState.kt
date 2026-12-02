@@ -19,10 +19,24 @@ import com.example.model.SavedProjectMeta
 import com.example.model.StudioProject
 
 enum class StageTool(val label: String, val shortcut: String) {
-    SELECT("Select", "V"),
+    SELECT("Transform", "V"),
     PIVOT("Pivot", "Y"),
     MASK("Mask", "K"),
+    PATH("Path", "P"),
     PAN("Pan", "H")
+}
+
+enum class ToolRailTab(val label: String) {
+    LAYERS("Layers"),
+    EDIT("Edit"),
+    FX("FX"),
+    MASK("Mask"),
+    IDEAS("Ideas")
+}
+
+enum class TimelineViewMode(val label: String) {
+    TRACKS("Tracks"),
+    SPEED_GRAPH("Speed Graph")
 }
 
 enum class InspectorTab(val label: String) {
@@ -135,11 +149,14 @@ data class StudioUiState(
     val importedFonts: List<ImportedFont> = emptyList(),
     val showProjectsDialog: Boolean = false,
     val lastAutoSavedMs: Long? = null,
+    val activeRailTab: ToolRailTab? = null,
+    val timelineViewMode: TimelineViewMode = TimelineViewMode.TRACKS,
+    val soloLayerId: String? = null,
     val isLeftPanelCollapsed: Boolean = false,
     val isRightPanelCollapsed: Boolean = false,
     val leftPanelWidthDp: Float = 236f,
-    val rightPanelWidthDp: Float = 284f,
-    val timelineHeightDp: Float = 230f,
+    val rightPanelWidthDp: Float = 340f,
+    val timelineHeightDp: Float = 250f,
     val compactSheetMode: CompactSheetMode = CompactSheetMode.NONE,
     val statusMessage: String? = null,
     val canUndo: Boolean = false,

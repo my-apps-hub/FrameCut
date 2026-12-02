@@ -77,16 +77,16 @@ fun MotionAssistantDrawer(
         modifier = modifier
             .fillMaxHeight()
             .background(StudioColors.SurfacePanel)
-            .border(1.dp, StudioColors.BorderStrong)
+            .border(1.dp, StudioColors.BorderSubtle)
             .testTag("motion_assistant_drawer")
     ) {
-        // Drawer Header (subtle pro NLE matte dark styling — zero flashy gradients)
+        // Drawer Header (unified Cinema-Dark matte styling)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(StudioColors.SurfaceElevated)
+                .background(StudioColors.SurfacePanel)
                 .border(1.dp, StudioColors.BorderSubtle)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -96,63 +96,63 @@ fun MotionAssistantDrawer(
                         .size(7.dp)
                         .clip(CircleShape)
                         .background(
-                            if (uiState.hasGeminiApiKey) StudioColors.AccentCyan else StudioColors.TextMuted
+                            if (uiState.hasGeminiApiKey) StudioColors.AccentAmber else StudioColors.TextMuted
                         )
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = "MOTION IDEAS",
                     fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 11.sp,
                     letterSpacing = 1.sp,
-                    color = StudioColors.TextPrimary
+                    color = StudioColors.TextSecondary
                 )
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .heightIn(min = 32.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(
-                            if (uiState.showApiKeyEditor) StudioColors.AccentCyanMuted else StudioColors.SurfaceControl
+                            if (uiState.showApiKeyEditor) StudioColors.AccentAmberMuted else StudioColors.SurfaceControl
                         )
                         .border(
                             1.dp,
-                            if (uiState.showApiKeyEditor) StudioColors.AccentCyan else StudioColors.BorderSubtle,
-                            RoundedCornerShape(4.dp)
+                            if (uiState.showApiKeyEditor) StudioColors.AccentAmber else StudioColors.BorderSubtle,
+                            RoundedCornerShape(8.dp)
                         )
                         .clickable { viewModel.setApiKeyEditorVisible(!uiState.showApiKeyEditor) }
-                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
                         .testTag("ai_key_settings_button"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Key,
                         contentDescription = "Configure local Gemini API key",
-                        tint = if (uiState.hasGeminiApiKey) StudioColors.AccentCyan else StudioColors.TextMuted,
+                        tint = if (uiState.hasGeminiApiKey) StudioColors.AccentAmber else StudioColors.TextMuted,
                         modifier = Modifier.size(13.dp)
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         text = if (uiState.hasGeminiApiKey) "Key Set" else "API Key",
                         fontFamily = JetBrainsMonoFontFamily,
                         fontSize = 10.sp,
-                        color = if (uiState.hasGeminiApiKey) StudioColors.AccentCyan else StudioColors.TextSecondary
+                        color = if (uiState.hasGeminiApiKey) StudioColors.AccentAmber else StudioColors.TextSecondary
                     )
                 }
 
                 Box(
                     modifier = Modifier
                         .size(32.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(StudioColors.SurfaceControl)
-                        .border(1.dp, StudioColors.BorderSubtle, RoundedCornerShape(4.dp))
-                        .clickable { viewModel.setAssistantDrawerOpen(false) }
+                        .border(1.dp, StudioColors.BorderSubtle, RoundedCornerShape(8.dp))
+                        .clickable { viewModel.closeRailPanel() }
                         .testTag("ai_drawer_close"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -171,8 +171,8 @@ fun MotionAssistantDrawer(
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Safe Local Encrypted API Key Setup (non-blocking inline card)
             if (!uiState.hasGeminiApiKey || uiState.showApiKeyEditor) {

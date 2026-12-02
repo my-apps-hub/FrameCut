@@ -90,6 +90,7 @@ class StudioViewModel : ViewModel() {
     private var autoSaveJob: Job? = null
     private var statusClearJob: Job? = null
     private var dragSnapshotTaken = false
+    private var preSoloVisibility: Map<String, Boolean> = emptyMap()
 
     override fun onCleared() {
         super.onCleared()
@@ -451,6 +452,68 @@ class StudioViewModel : ViewModel() {
         }
     }
 
+    fun togglePathTool() {
+        _uiState.update {
+            it.copy(activeTool = if (it.activeTool == StageTool.PATH) StageTool.SELECT else StageTool.PATH)
+        }
+    }
+
+    fun selectRailTab(context: Context, tab: ToolRailTab) {
+        val current = _uiState.value.activeRailTab
+        val next = if (current == tab) null else tab
+        if (next == ToolRailTab.IDEAS) {
+            refreshApiKeyStatus(context)
+        }
+        _uiState.update {
+            it.copy(
+                activeRailTab = next,
+                isAssistantDrawerOpen = next == ToolRailTab.IDEAS
+            )
+        }
+    }
+
+    fun closeRailPanel() {
+        _uiState.update { it.copy(activeRailTab = null, isAssistantDrawerOpen = false) }
+    }
+
+    fun setTimelineViewMode(mode: TimelineViewMode) {
+        _uiState.update { state ->
+            val span = if (mode == TimelineViewMode.SPEED_GRAPH) {
+                resolveActiveBezierSpan(state)
+            } else state.selectedBezierSpan
+            state.copy(
+                timelineViewMode = mode,
+                isGraphDrawerOpen = mode == TimelineViewMode.SPEED_GRAPH,
+                selectedBezierSpan = span
+            )
+        }
+    }
+
+    fun toggleLayerSolo(layerId: String) {
+        val state = _uiState.value
+        val layers = state.project.layers
+        if (layers.none { it.id == layerId }) return
+        if (state.soloLayerId == layerId) {
+            val saved = preSoloVisibility
+            preSoloVisibility = emptyMap()
+            mutateProject(recordUndo = false) { p ->
+                p.copy(layers = p.layers.map { l -> l.copy(visible = saved[l.id] ?: true) })
+            }
+            _uiState.update { it.copy(soloLayerId = null) }
+            postStatus("Solo off")
+        } else {
+            if (state.soloLayerId == null) {
+                preSoloVisibility = layers.associate { it.id to it.visible }
+            }
+            mutateProject(recordUndo = false) { p ->
+                p.copy(layers = p.layers.map { l -> l.copy(visible = l.id == layerId) })
+            }
+            val targetName = layers.firstOrNull { it.id == layerId }?.name ?: "Layer"
+            _uiState.update { it.copy(soloLayerId = layerId, selectedLayerId = layerId) }
+            postStatus("Solo: $targetName")
+        }
+    }
+
     fun toggleUniformScaleLock() {
         _uiState.update { it.copy(uniformScaleLock = !it.uniformScaleLock) }
     }
@@ -515,7 +578,11 @@ class StudioViewModel : ViewModel() {
         _uiState.update { state ->
             val nextOpen = forceOpen ?: !state.isGraphDrawerOpen
             val span = if (nextOpen) resolveActiveBezierSpan(state) else state.selectedBezierSpan
-            state.copy(isGraphDrawerOpen = nextOpen, selectedBezierSpan = span)
+            state.copy(
+                isGraphDrawerOpen = nextOpen,
+                timelineViewMode = if (nextOpen) TimelineViewMode.SPEED_GRAPH else TimelineViewMode.TRACKS,
+                selectedBezierSpan = span
+            )
         }
     }
 
@@ -1075,7 +1142,8 @@ class StudioViewModel : ViewModel() {
             it.copy(
                 selectedLayerId = layerId,
                 selectedBezierSpan = SelectedBezierSpan(layerId, property, startKfId, endKfId),
-                isGraphDrawerOpen = if (openGraph) true else it.isGraphDrawerOpen
+                isGraphDrawerOpen = if (openGraph) true else it.isGraphDrawerOpen,
+                timelineViewMode = if (openGraph) TimelineViewMode.SPEED_GRAPH else it.timelineViewMode
             )
         }
     }
@@ -1746,15 +1814,16 @@ class StudioViewModel : ViewModel() {
     }
 
     fun toggleAssistantDrawer(context: Context) {
-        val nextOpen = !_uiState.value.isAssistantDrawerOpen
-        if (nextOpen) {
-            refreshApiKeyStatus(context)
-        }
-        _uiState.update { it.copy(isAssistantDrawerOpen = nextOpen) }
+        selectRailTab(context, ToolRailTab.IDEAS)
     }
 
     fun setAssistantDrawerOpen(open: Boolean) {
-        _uiState.update { it.copy(isAssistantDrawerOpen = open) }
+        _uiState.update {
+            it.copy(
+                isAssistantDrawerOpen = open,
+                activeRailTab = if (open) ToolRailTab.IDEAS else if (it.activeRailTab == ToolRailTab.IDEAS) null else it.activeRailTab
+            )
+        }
     }
 
     fun setApiKeyEditorVisible(visible: Boolean) {
@@ -2241,6 +2310,7 @@ class StudioViewModel : ViewModel() {
             project.audioTrack.volume,
             project.audioTrack.muted
         )
+        preSoloVisibility = emptyMap()
         val firstSel = project.layers.lastOrNull()?.id
         _uiState.update {
             it.copy(
@@ -2250,6 +2320,7 @@ class StudioViewModel : ViewModel() {
                 lastAutoSavedMs = savedList.firstOrNull { m -> m.id == projectId }?.lastModifiedMs,
                 selectedLayerId = firstSel,
                 expandedLayerIds = setOfNotNull(firstSel),
+                soloLayerId = null,
                 currentFrame = 0,
                 isPlaying = false,
                 selectedKeyframe = null,

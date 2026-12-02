@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -237,7 +238,7 @@ fun StageCanvasPanel(
                         val selLayer = state.selectedLayer
                         val selEval = selLayer?.let { evals[it.id] }
 
-                        // 1. Mask Edit Mode handles (when tool == MASK and layer has BOX_WIPE)
+                        // 1. Mask Mode ONLY: Mask Box resize/rotate/move handles
                         if (state.activeTool == StageTool.MASK && selLayer != null && selEval != null &&
                             selLayer.mask.mode == MaskMode.BOX_WIPE && !selLayer.locked
                         ) {
@@ -294,8 +295,8 @@ fun StageCanvasPanel(
                             }
                         }
 
-                        // 2. Spatial Bezier Motion Path Tangent Handles (closest handle within 48dp)
-                        if (dragMode == GizmoDragMode.NONE && state.activeTool == StageTool.SELECT &&
+                        // 2. Path Mode ONLY: Spatial Bezier Motion Path Tangent Handles (48dp hit target)
+                        if (dragMode == GizmoDragMode.NONE && state.activeTool == StageTool.PATH &&
                             selLayer != null && selEval != null && selLayer.visible && !selLayer.locked
                         ) {
                             val tangents = buildTangentVisuals(selLayer)
@@ -320,8 +321,21 @@ fun StageCanvasPanel(
                             }
                         }
 
-                        // 3. Selected layer standard Transform / Pivot handles (48dp invisible hit radius)
-                        if (dragMode == GizmoDragMode.NONE && selLayer != null && selEval != null && selLayer.visible && !selLayer.locked) {
+                        // 3. Pivot Mode ONLY: Move Anchor Point / Pivot
+                        if (dragMode == GizmoDragMode.NONE && state.activeTool == StageTool.PIVOT &&
+                            selLayer != null && selEval != null && selLayer.visible && !selLayer.locked
+                        ) {
+                            val (pwx, pwy) = selEval.pivotToWorld.mapPoint(0f, 0f)
+                            pivotWorldX = pwx
+                            pivotWorldY = pwy
+                            dragMode = GizmoDragMode.MOVE_PIVOT
+                            activeLayerId = selLayer.id
+                        }
+
+                        // 4. Transform Mode ONLY: Corner Scale & Top Rotate Handles (48dp invisible hit radius)
+                        if (dragMode == GizmoDragMode.NONE && state.activeTool == StageTool.SELECT &&
+                            selLayer != null && selEval != null && selLayer.visible && !selLayer.locked
+                        ) {
                             val (cw, ch) = OffscreenEffectsEngine.measureLayerContentSize(context, selLayer, selEval.tracking)
                             val hw = cw * 0.5f
                             val hh = ch * 0.5f
@@ -349,41 +363,37 @@ fun StageCanvasPanel(
                             val (pwx, pwy) = selEval.pivotToWorld.mapPoint(0f, 0f)
                             pivotWorldX = pwx
                             pivotWorldY = pwy
-                            if (state.activeTool == StageTool.PIVOT) {
-                                dragMode = GizmoDragMode.MOVE_PIVOT
-                                activeLayerId = selLayer.id
-                            } else {
-                                val distRot = hypot(downScreen.x - rotHandleScreen.x, downScreen.y - rotHandleScreen.y)
-                                val minCornerDist = cornersScreen.minOfOrNull { corner ->
-                                    hypot(downScreen.x - corner.x, downScreen.y - corner.y)
-                                } ?: Float.MAX_VALUE
 
-                                when {
-                                    distRot <= hitHandleRadius && distRot <= minCornerDist -> {
-                                        dragMode = GizmoDragMode.ROTATE_LAYER
-                                        activeLayerId = selLayer.id
-                                        startRotDeg = selEval.localRotation
-                                        startAngleFromPivot = atan2(
-                                            (downCompY - pivotWorldY).toDouble(),
-                                            (downCompX - pivotWorldX).toDouble()
-                                        ).toFloat()
-                                    }
-                                    minCornerDist <= hitHandleRadius -> {
-                                        dragMode = GizmoDragMode.SCALE_LAYER
-                                        activeLayerId = selLayer.id
-                                        startScaleX = selEval.localScaleX
-                                        startScaleY = selEval.localScaleY
-                                        startDistFromPivot = max(12f, hypot(downCompX - pivotWorldX, downCompY - pivotWorldY))
-                                        val inv = selEval.pivotToWorld.invert()
-                                        val (lx, ly) = inv?.mapPoint(downCompX, downCompY) ?: (1f to 1f)
-                                        startLocalVecX = if (abs(lx) < 8f) 8f else lx
-                                        startLocalVecY = if (abs(ly) < 8f) 8f else ly
-                                    }
+                            val distRot = hypot(downScreen.x - rotHandleScreen.x, downScreen.y - rotHandleScreen.y)
+                            val minCornerDist = cornersScreen.minOfOrNull { corner ->
+                                hypot(downScreen.x - corner.x, downScreen.y - corner.y)
+                            } ?: Float.MAX_VALUE
+
+                            when {
+                                distRot <= hitHandleRadius && distRot <= minCornerDist -> {
+                                    dragMode = GizmoDragMode.ROTATE_LAYER
+                                    activeLayerId = selLayer.id
+                                    startRotDeg = selEval.localRotation
+                                    startAngleFromPivot = atan2(
+                                        (downCompY - pivotWorldY).toDouble(),
+                                        (downCompX - pivotWorldX).toDouble()
+                                    ).toFloat()
+                                }
+                                minCornerDist <= hitHandleRadius -> {
+                                    dragMode = GizmoDragMode.SCALE_LAYER
+                                    activeLayerId = selLayer.id
+                                    startScaleX = selEval.localScaleX
+                                    startScaleY = selEval.localScaleY
+                                    startDistFromPivot = max(12f, hypot(downCompX - pivotWorldX, downCompY - pivotWorldY))
+                                    val inv = selEval.pivotToWorld.invert()
+                                    val (lx, ly) = inv?.mapPoint(downCompX, downCompY) ?: (1f to 1f)
+                                    startLocalVecX = if (abs(lx) < 8f) 8f else lx
+                                    startLocalVecY = if (abs(ly) < 8f) 8f else ly
                                 }
                             }
                         }
 
-                        // 4. Hit-test layers top-to-bottom (excluding hidden matte sources)
+                        // 5. Hit-test layers top-to-bottom (excluding hidden matte sources)
                         if (dragMode == GizmoDragMode.NONE) {
                             val matteSources = state.activeTrackMatteSourceIds
                             val topToBottom = state.project.layers.asReversed()
@@ -404,13 +414,9 @@ fun StageCanvasPanel(
                             if (hitLayerId != null) {
                                 viewModel.selectLayer(hitLayerId)
                                 val hitLayer = state.project.layers.firstOrNull { it.id == hitLayerId }
-                                if (hitLayer != null && !hitLayer.locked) {
+                                if (hitLayer != null && !hitLayer.locked && state.activeTool == StageTool.SELECT) {
                                     activeLayerId = hitLayerId
-                                    dragMode = if (state.activeTool == StageTool.PIVOT) {
-                                        GizmoDragMode.MOVE_PIVOT
-                                    } else {
-                                        GizmoDragMode.MOVE_LAYER
-                                    }
+                                    dragMode = GizmoDragMode.MOVE_LAYER
                                 }
                             } else {
                                 viewModel.selectLayer(null)
@@ -777,305 +783,270 @@ fun StageCanvasPanel(
                 }
             }
 
-            // 7. Selected Layer Overlays: Spatial Motion Path + Mask Box Gizmo + Transform Gizmo
+            // 7. Decluttered On-Canvas Overlay: STRICTLY ONE Active Gizmo matching uiState.activeTool
             val selLayer = uiState.selectedLayer
             val selEval = selLayer?.let { evaluatedMap[it.id] }
             if (selLayer != null && selEval != null && selLayer.visible) {
+                when (uiState.activeTool) {
+                    StageTool.PATH -> {
+                        // PATH MODE ONLY: Spatial Motion Path + Frame Speed Dots + Waypoints + Draggable Bezier Tangents
+                        val motionPath = SpatialPathEngine.buildMotionPathData(selLayer)
+                        if (motionPath != null) {
+                            for (polyline in motionPath.curvePolylines) {
+                                if (polyline.size < 2) continue
+                                val composePath = Path()
+                                polyline.forEachIndexed { idx, (px, py) ->
+                                    val (wx, wy) = selEval.parentToWorld.mapPoint(px, py)
+                                    val scr = vp.compToScreen(wx, wy)
+                                    if (idx == 0) composePath.moveTo(scr.x, scr.y) else composePath.lineTo(scr.x, scr.y)
+                                }
+                                drawPath(
+                                    path = composePath,
+                                    color = StudioColors.AccentAmber.copy(alpha = 0.85f),
+                                    style = Stroke(width = 1.4.dp.toPx())
+                                )
+                            }
 
-                // 7A. Curved Spatial Motion Path with Frame-Spaced Speed Dots & Draggable Bezier Tangents
-                val motionPath = SpatialPathEngine.buildMotionPathData(selLayer)
-                if (motionPath != null) {
-                    for (polyline in motionPath.curvePolylines) {
-                        if (polyline.size < 2) continue
-                        val composePath = Path()
-                        polyline.forEachIndexed { idx, (px, py) ->
-                            val (wx, wy) = selEval.parentToWorld.mapPoint(px, py)
-                            val scr = vp.compToScreen(wx, wy)
-                            if (idx == 0) composePath.moveTo(scr.x, scr.y) else composePath.lineTo(scr.x, scr.y)
+                            // Frame-spaced speed dots (dense = slow, wide = fast)
+                            for ((dx, dy) in motionPath.frameSpeedDots) {
+                                val (wx, wy) = selEval.parentToWorld.mapPoint(dx, dy)
+                                val scr = vp.compToScreen(wx, wy)
+                                drawCircle(
+                                    color = StudioColors.TextPrimary.copy(alpha = 0.85f),
+                                    radius = 1.8.dp.toPx(),
+                                    center = scr
+                                )
+                            }
+
+                            // Keyframe waypoints
+                            val rWp = 4.dp.toPx()
+                            for (wp in motionPath.waypoints) {
+                                val (wx, wy) = selEval.parentToWorld.mapPoint(wp.x, wp.y)
+                                val scr = vp.compToScreen(wx, wy)
+                                drawRect(
+                                    color = StudioColors.BgDeep,
+                                    topLeft = Offset(scr.x - rWp, scr.y - rWp),
+                                    size = Size(rWp * 2f, rWp * 2f)
+                                )
+                                drawRect(
+                                    color = StudioColors.AccentAmber,
+                                    topLeft = Offset(scr.x - rWp, scr.y - rWp),
+                                    size = Size(rWp * 2f, rWp * 2f),
+                                    style = Stroke(1.4.dp.toPx())
+                                )
+                            }
+
+                            // Draggable spatial Bezier tangent handles
+                            if (!selLayer.locked) {
+                                val tangents = buildTangentVisuals(selLayer)
+                                for (th in tangents) {
+                                    val (awx, awy) = selEval.parentToWorld.mapPoint(th.anchorParentX, th.anchorParentY)
+                                    val (hwx, hwy) = selEval.parentToWorld.mapPoint(th.handleParentX, th.handleParentY)
+                                    val aScr = vp.compToScreen(awx, awy)
+                                    val hScr = vp.compToScreen(hwx, hwy)
+                                    val alpha = if (th.isZeroStub) 0.48f else 0.95f
+                                    drawLine(
+                                        color = StudioColors.TextPrimary.copy(alpha = alpha * 0.7f),
+                                        start = aScr,
+                                        end = hScr,
+                                        strokeWidth = 1.1.dp.toPx(),
+                                        pathEffect = if (th.isZeroStub) PathEffect.dashPathEffect(floatArrayOf(4f, 4f)) else null
+                                    )
+                                    drawCircle(
+                                        color = if (th.isZeroStub) StudioColors.BgDeep else StudioColors.AccentAmber,
+                                        radius = if (th.isZeroStub) 4.dp.toPx() else 5.dp.toPx(),
+                                        center = hScr
+                                    )
+                                    drawCircle(
+                                        color = StudioColors.TextPrimary.copy(alpha = alpha),
+                                        radius = if (th.isZeroStub) 4.dp.toPx() else 5.dp.toPx(),
+                                        center = hScr,
+                                        style = Stroke(1.4.dp.toPx())
+                                    )
+                                }
+                            }
                         }
-                        drawPath(
-                            path = composePath,
-                            color = StudioColors.AccentAmber.copy(alpha = 0.65f),
-                            style = Stroke(width = 1.4.dp.toPx())
-                        )
                     }
 
-                    // Frame-spaced speed dots (dense = slow, wide = fast!)
-                    for ((dx, dy) in motionPath.frameSpeedDots) {
-                        val (wx, wy) = selEval.parentToWorld.mapPoint(dx, dy)
-                        val scr = vp.compToScreen(wx, wy)
-                        drawCircle(
-                            color = StudioColors.TextPrimary.copy(alpha = 0.8f),
-                            radius = 2.dp.toPx(),
-                            center = scr
-                        )
-                    }
+                    StageTool.MASK -> {
+                        // MASK MODE ONLY: Dashed Mask Box Outline + Resize & Rotate Handles
+                        if (selLayer.mask.mode == MaskMode.BOX_WIPE) {
+                            val maskToWorld = selEval.parentToWorld *
+                                Matrix2D.translate(selEval.maskX, selEval.maskY) *
+                                Matrix2D.rotateDeg(selEval.maskRotation)
+                            val mhw = selEval.maskWidth * 0.5f
+                            val mhh = selEval.maskHeight * 0.5f
+                            val mCorners = listOf(
+                                maskToWorld.mapPoint(-mhw, -mhh),
+                                maskToWorld.mapPoint(mhw, -mhh),
+                                maskToWorld.mapPoint(mhw, mhh),
+                                maskToWorld.mapPoint(-mhw, mhh)
+                            ).map { (cx, cy) -> vp.compToScreen(cx, cy) }
 
-                    // Keyframe waypoints
-                    val rWp = 4.dp.toPx()
-                    for (wp in motionPath.waypoints) {
-                        val (wx, wy) = selEval.parentToWorld.mapPoint(wp.x, wp.y)
-                        val scr = vp.compToScreen(wx, wy)
-                        drawRect(
-                            color = StudioColors.BgDeep,
-                            topLeft = Offset(scr.x - rWp, scr.y - rWp),
-                            size = Size(rWp * 2f, rWp * 2f)
-                        )
-                        drawRect(
-                            color = StudioColors.AccentAmber,
-                            topLeft = Offset(scr.x - rWp, scr.y - rWp),
-                            size = Size(rWp * 2f, rWp * 2f),
-                            style = Stroke(1.4.dp.toPx())
-                        )
-                    }
+                            val maskDash = PathEffect.dashPathEffect(floatArrayOf(10f, 6f))
+                            val maskPoly = Path().apply {
+                                moveTo(mCorners[0].x, mCorners[0].y)
+                                lineTo(mCorners[1].x, mCorners[1].y)
+                                lineTo(mCorners[2].x, mCorners[2].y)
+                                lineTo(mCorners[3].x, mCorners[3].y)
+                                close()
+                            }
+                            drawPath(maskPoly, color = StudioColors.AccentAmber.copy(alpha = 0.07f))
+                            drawPath(
+                                path = maskPoly,
+                                color = StudioColors.AccentAmber,
+                                style = Stroke(width = 1.5.dp.toPx(), pathEffect = maskDash)
+                            )
 
-                    // Draggable spatial Bezier tangent handles
-                    if (!selLayer.locked && uiState.activeTool == StageTool.SELECT) {
-                        val tangents = buildTangentVisuals(selLayer)
-                        for (th in tangents) {
-                            val (awx, awy) = selEval.parentToWorld.mapPoint(th.anchorParentX, th.anchorParentY)
-                            val (hwx, hwy) = selEval.parentToWorld.mapPoint(th.handleParentX, th.handleParentY)
-                            val aScr = vp.compToScreen(awx, awy)
-                            val hScr = vp.compToScreen(hwx, hwy)
-                            val alpha = if (th.isZeroStub) 0.42f else 0.95f
-                            drawLine(
-                                color = StudioColors.AccentCyan.copy(alpha = alpha * 0.75f),
-                                start = aScr,
-                                end = hScr,
-                                strokeWidth = 1.1.dp.toPx(),
-                                pathEffect = if (th.isZeroStub) PathEffect.dashPathEffect(floatArrayOf(4f, 4f)) else null
-                            )
-                            drawCircle(
-                                color = if (th.isZeroStub) StudioColors.BgDeep else StudioColors.AccentCyan,
-                                radius = if (th.isZeroStub) 4.dp.toPx() else 5.dp.toPx(),
-                                center = hScr
-                            )
-                            drawCircle(
-                                color = StudioColors.AccentCyan.copy(alpha = alpha),
-                                radius = if (th.isZeroStub) 4.dp.toPx() else 5.dp.toPx(),
-                                center = hScr,
-                                style = Stroke(1.5.dp.toPx())
-                            )
+                            if (!selLayer.locked) {
+                                val hHalf = 4.5.dp.toPx()
+                                for (c in mCorners) {
+                                    drawRect(StudioColors.BgDeep, Offset(c.x - hHalf, c.y - hHalf), Size(hHalf * 2f, hHalf * 2f))
+                                    drawRect(StudioColors.AccentAmber, Offset(c.x - hHalf, c.y - hHalf), Size(hHalf * 2f, hHalf * 2f), style = Stroke(1.5.dp.toPx()))
+                                }
+                                val topMid = Offset((mCorners[0].x + mCorners[1].x) * 0.5f, (mCorners[0].y + mCorners[1].y) * 0.5f)
+                                val rdx = mCorners[1].x - mCorners[0].x
+                                val rdy = mCorners[1].y - mCorners[0].y
+                                val elen = max(1f, hypot(rdx, rdy))
+                                val mRotHandle = Offset(topMid.x + (rdy / elen) * 26.dp.toPx(), topMid.y + (-rdx / elen) * 26.dp.toPx())
+                                drawLine(StudioColors.AccentAmber, topMid, mRotHandle, 1.2.dp.toPx())
+                                drawCircle(StudioColors.BgDeep, 5.dp.toPx(), mRotHandle)
+                                drawCircle(StudioColors.AccentAmber, 5.dp.toPx(), mRotHandle, style = Stroke(1.5.dp.toPx()))
+                            }
                         }
                     }
-                }
 
-                // 7B. Mask Box Dashed Outline + Interactive Handles
-                if (selLayer.mask.mode == MaskMode.BOX_WIPE) {
-                    val isMaskEdit = uiState.activeTool == StageTool.MASK
-                    val maskToWorld = selEval.parentToWorld *
-                        Matrix2D.translate(selEval.maskX, selEval.maskY) *
-                        Matrix2D.rotateDeg(selEval.maskRotation)
-                    val mhw = selEval.maskWidth * 0.5f
-                    val mhh = selEval.maskHeight * 0.5f
-                    val mCorners = listOf(
-                        maskToWorld.mapPoint(-mhw, -mhh),
-                        maskToWorld.mapPoint(mhw, -mhh),
-                        maskToWorld.mapPoint(mhw, mhh),
-                        maskToWorld.mapPoint(-mhw, mhh)
-                    ).map { (cx, cy) -> vp.compToScreen(cx, cy) }
-
-                    val maskStrokeColor = if (isMaskEdit) StudioColors.AccentCyan else StudioColors.AccentCyan.copy(alpha = 0.55f)
-                    val maskDash = PathEffect.dashPathEffect(floatArrayOf(10f, 6f))
-                    val maskPoly = Path().apply {
-                        moveTo(mCorners[0].x, mCorners[0].y)
-                        lineTo(mCorners[1].x, mCorners[1].y)
-                        lineTo(mCorners[2].x, mCorners[2].y)
-                        lineTo(mCorners[3].x, mCorners[3].y)
-                        close()
+                    StageTool.PIVOT -> {
+                        // PIVOT MODE ONLY: High-Contrast Anchor Point Crosshair Reticle
+                        val (pwx, pwy) = selEval.pivotToWorld.mapPoint(0f, 0f)
+                        val pivotScreen = vp.compToScreen(pwx, pwy)
+                        val pivotRadius = 9.dp.toPx()
+                        val arm = 16.dp.toPx()
+                        drawCircle(StudioColors.AccentAmber.copy(alpha = 0.2f), pivotRadius, pivotScreen)
+                        drawCircle(StudioColors.AccentAmber, pivotRadius, pivotScreen, style = Stroke(1.6.dp.toPx()))
+                        drawLine(StudioColors.TextPrimary, Offset(pivotScreen.x - arm, pivotScreen.y), Offset(pivotScreen.x + arm, pivotScreen.y), 1.3.dp.toPx())
+                        drawLine(StudioColors.TextPrimary, Offset(pivotScreen.x, pivotScreen.y - arm), Offset(pivotScreen.x, pivotScreen.y + arm), 1.3.dp.toPx())
+                        drawCircle(StudioColors.AccentAmber, 2.5.dp.toPx(), pivotScreen)
                     }
-                    if (isMaskEdit) {
-                        drawPath(maskPoly, color = StudioColors.AccentCyan.copy(alpha = 0.08f))
-                    }
-                    drawPath(
-                        path = maskPoly,
-                        color = maskStrokeColor,
-                        style = Stroke(width = if (isMaskEdit) 1.8.dp.toPx() else 1.2.dp.toPx(), pathEffect = maskDash)
-                    )
 
-                    if (isMaskEdit && !selLayer.locked) {
-                        val hHalf = 5.dp.toPx()
-                        for (c in mCorners) {
-                            drawRect(StudioColors.BgDeep, Offset(c.x - hHalf, c.y - hHalf), Size(hHalf * 2f, hHalf * 2f))
-                            drawRect(StudioColors.AccentCyan, Offset(c.x - hHalf, c.y - hHalf), Size(hHalf * 2f, hHalf * 2f), style = Stroke(1.6.dp.toPx()))
+                    StageTool.SELECT -> {
+                        // TRANSFORM MODE ONLY: Clean Bounding Box + Corner Scale Handles + Rotation Handle
+                        val (cw, ch) = OffscreenEffectsEngine.measureLayerContentSize(context, selLayer, selEval.tracking)
+                        val hw = cw * 0.5f
+                        val hh = ch * 0.5f
+                        val cornersScreen = listOf(
+                            selEval.contentToWorld.mapPoint(-hw, -hh),
+                            selEval.contentToWorld.mapPoint(hw, -hh),
+                            selEval.contentToWorld.mapPoint(hw, hh),
+                            selEval.contentToWorld.mapPoint(-hw, hh)
+                        ).map { (cx, cy) -> vp.compToScreen(cx, cy) }
+
+                        val boxColor = if (selLayer.locked) StudioColors.TextMuted else StudioColors.AccentAmber
+                        for (i in 0 until 4) {
+                            drawLine(boxColor, cornersScreen[i], cornersScreen[(i + 1) % 4], strokeWidth = 1.2.dp.toPx())
                         }
-                        val topMid = Offset((mCorners[0].x + mCorners[1].x) * 0.5f, (mCorners[0].y + mCorners[1].y) * 0.5f)
-                        val rdx = mCorners[1].x - mCorners[0].x
-                        val rdy = mCorners[1].y - mCorners[0].y
-                        val elen = max(1f, hypot(rdx, rdy))
-                        val mRotHandle = Offset(topMid.x + (rdy / elen) * 26.dp.toPx(), topMid.y + (-rdx / elen) * 26.dp.toPx())
-                        drawLine(StudioColors.AccentCyan, topMid, mRotHandle, 1.3.dp.toPx())
-                        drawCircle(StudioColors.BgDeep, 5.5.dp.toPx(), mRotHandle)
-                        drawCircle(StudioColors.AccentCyan, 5.5.dp.toPx(), mRotHandle, style = Stroke(1.7.dp.toPx()))
-                    }
-                }
 
-                // 7C. Direct On-Canvas Layer Transform Gizmo
-                val (cw, ch) = OffscreenEffectsEngine.measureLayerContentSize(context, selLayer, selEval.tracking)
-                val hw = cw * 0.5f
-                val hh = ch * 0.5f
-                val cornersScreen = listOf(
-                    selEval.contentToWorld.mapPoint(-hw, -hh),
-                    selEval.contentToWorld.mapPoint(hw, -hh),
-                    selEval.contentToWorld.mapPoint(hw, hh),
-                    selEval.contentToWorld.mapPoint(-hw, hh)
-                ).map { (cx, cy) -> vp.compToScreen(cx, cy) }
+                        if (!selLayer.locked) {
+                            val handleHalf = 4.dp.toPx()
+                            for (corner in cornersScreen) {
+                                drawRect(StudioColors.BgDeep, Offset(corner.x - handleHalf, corner.y - handleHalf), Size(handleHalf * 2f, handleHalf * 2f))
+                                drawRect(StudioColors.TextPrimary, Offset(corner.x - handleHalf, corner.y - handleHalf), Size(handleHalf * 2f, handleHalf * 2f), style = Stroke(1.3.dp.toPx()))
+                            }
 
-                val boxColor = when {
-                    selLayer.locked -> StudioColors.TextMuted
-                    uiState.activeTool == StageTool.MASK -> StudioColors.AccentAmber.copy(alpha = 0.35f)
-                    else -> StudioColors.AccentAmber
-                }
-                for (i in 0 until 4) {
-                    drawLine(boxColor, cornersScreen[i], cornersScreen[(i + 1) % 4], strokeWidth = 1.3.dp.toPx())
-                }
-
-                // Slice cut line indicator if Slice effect enabled
-                if (selLayer.sliceEffect.enabled && selLayer.type != LayerType.NULL) {
-                    val rad = selLayer.sliceEffect.cutAngleDeg * PI / 180.0
-                    val tx = cos(rad).toFloat()
-                    val ty = sin(rad).toFloat()
-                    val nx = -ty
-                    val ny = tx
-                    val cutLen = max(cw, ch) * 0.72f
-                    val ox = nx * selLayer.sliceEffect.cutOffset
-                    val oy = ny * selLayer.sliceEffect.cutOffset
-                    val (s1x, s1y) = selEval.contentToWorld.mapPoint(ox - tx * cutLen, oy - ty * cutLen)
-                    val (s2x, s2y) = selEval.contentToWorld.mapPoint(ox + tx * cutLen, oy + ty * cutLen)
-                    drawLine(
-                        color = StudioColors.AccentCyan.copy(alpha = 0.8f),
-                        start = vp.compToScreen(s1x, s1y),
-                        end = vp.compToScreen(s2x, s2y),
-                        strokeWidth = 1.2.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 5f))
-                    )
-                }
-
-                // Parent link dashed tether line
-                if (selLayer.parentId != null) {
-                    val parentEval = evaluatedMap[selLayer.parentId]
-                    if (parentEval != null) {
-                        val (p1x, p1y) = parentEval.pivotToWorld.mapPoint(0f, 0f)
-                        val (c1x, c1y) = selEval.pivotToWorld.mapPoint(0f, 0f)
-                        drawLine(
-                            color = StudioColors.AccentCyan.copy(alpha = 0.45f),
-                            start = vp.compToScreen(p1x, p1y),
-                            end = vp.compToScreen(c1x, c1y),
-                            strokeWidth = 1.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f))
-                        )
-                    }
-                }
-
-                if (!selLayer.locked && uiState.activeTool != StageTool.MASK) {
-                    val handleHalf = 4.5.dp.toPx()
-                    for (corner in cornersScreen) {
-                        drawRect(StudioColors.BgDeep, Offset(corner.x - handleHalf, corner.y - handleHalf), Size(handleHalf * 2f, handleHalf * 2f))
-                        drawRect(StudioColors.AccentAmber, Offset(corner.x - handleHalf, corner.y - handleHalf), Size(handleHalf * 2f, handleHalf * 2f), style = Stroke(1.5.dp.toPx()))
+                            val topMid = Offset(
+                                (cornersScreen[0].x + cornersScreen[1].x) * 0.5f,
+                                (cornersScreen[0].y + cornersScreen[1].y) * 0.5f
+                            )
+                            val rightDx = cornersScreen[1].x - cornersScreen[0].x
+                            val rightDy = cornersScreen[1].y - cornersScreen[0].y
+                            val edgeLen = max(1f, hypot(rightDx, rightDy))
+                            val upX = rightDy / edgeLen
+                            val upY = -rightDx / edgeLen
+                            val rotHandle = Offset(topMid.x + upX * 26.dp.toPx(), topMid.y + upY * 26.dp.toPx())
+                            drawLine(StudioColors.AccentAmber.copy(alpha = 0.85f), topMid, rotHandle, strokeWidth = 1.2.dp.toPx())
+                            drawCircle(StudioColors.BgDeep, 5.dp.toPx(), rotHandle)
+                            drawCircle(StudioColors.AccentAmber, 5.dp.toPx(), rotHandle, style = Stroke(1.5.dp.toPx()))
+                        }
                     }
 
-                    val topMid = Offset(
-                        (cornersScreen[0].x + cornersScreen[1].x) * 0.5f,
-                        (cornersScreen[0].y + cornersScreen[1].y) * 0.5f
-                    )
-                    val rightDx = cornersScreen[1].x - cornersScreen[0].x
-                    val rightDy = cornersScreen[1].y - cornersScreen[0].y
-                    val edgeLen = max(1f, hypot(rightDx, rightDy))
-                    val upX = rightDy / edgeLen
-                    val upY = -rightDx / edgeLen
-                    val rotHandle = Offset(topMid.x + upX * 26.dp.toPx(), topMid.y + upY * 26.dp.toPx())
-                    drawLine(StudioColors.AccentAmber, topMid, rotHandle, strokeWidth = 1.2.dp.toPx())
-                    drawCircle(StudioColors.BgDeep, 5.5.dp.toPx(), rotHandle)
-                    drawCircle(StudioColors.AccentAmber, 5.5.dp.toPx(), rotHandle, style = Stroke(1.6.dp.toPx()))
+                    StageTool.PAN -> Unit
                 }
-
-                // Anchor / Pivot Crosshair Reticle
-                val (pwx, pwy) = selEval.pivotToWorld.mapPoint(0f, 0f)
-                val pivotScreen = vp.compToScreen(pwx, pwy)
-                val isPivotMode = uiState.activeTool == StageTool.PIVOT
-                val pivotColor = StudioColors.AccentCyan
-                val pivotRadius = if (isPivotMode) 9.dp.toPx() else 5.dp.toPx()
-                val arm = if (isPivotMode) 15.dp.toPx() else 9.dp.toPx()
-                drawCircle(pivotColor.copy(alpha = if (isPivotMode) 0.25f else 0.12f), pivotRadius, pivotScreen)
-                drawCircle(pivotColor, pivotRadius, pivotScreen, style = Stroke(if (isPivotMode) 2.dp.toPx() else 1.2.dp.toPx()))
-                drawLine(pivotColor, Offset(pivotScreen.x - arm, pivotScreen.y), Offset(pivotScreen.x + arm, pivotScreen.y), 1.4.dp.toPx())
-                drawLine(pivotColor, Offset(pivotScreen.x, pivotScreen.y - arm), Offset(pivotScreen.x, pivotScreen.y + arm), 1.4.dp.toPx())
             }
         }
 
-        // Top-left live HUD badge
+        // Top-left minimal HUD badge (Composition resolution + Contextual Mode/Drag readout)
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             val comp = uiState.project.composition
             Text(
-                text = "${comp.aspectRatio.label}  ${comp.width}×${comp.height}  ${(uiState.stageZoom * 100).toInt()}%",
+                text = "${comp.aspectRatio.label}  ·  ${comp.width}×${comp.height}  ·  ${comp.fps}fps",
                 fontFamily = JetBrainsMonoFontFamily,
                 fontSize = 10.sp,
                 color = StudioColors.TextSecondary,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(StudioColors.SurfacePanel.copy(alpha = 0.88f))
-                    .border(1.dp, StudioColors.BorderSubtle, RoundedCornerShape(3.dp))
-                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(StudioColors.SurfacePanel.copy(alpha = 0.86f))
+                    .border(1.dp, StudioColors.BorderSubtle, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
             )
-            if (uiState.activeTool == StageTool.PIVOT) {
-                Spacer(Modifier.width(6.dp))
+
+            val selLayer = uiState.selectedLayer
+            val modeHint: String? = when (uiState.activeTool) {
+                StageTool.PIVOT -> "Drag crosshair to move Pivot"
+                StageTool.MASK -> if (selLayer != null && selLayer.mask.mode != MaskMode.BOX_WIPE) {
+                    "Enable Mask Box in Mask tab"
+                } else "Drag Mask Box handles"
+                StageTool.PATH -> if (selLayer != null && SpatialPathEngine.extractWaypoints(selLayer).size < 2) {
+                    "Add 2+ Position keyframes to curve path"
+                } else "Drag Path Bezier handles"
+                else -> null
+            }
+
+            if (modeHint != null && dragHudText == null) {
                 Text(
-                    text = "PIVOT MODE",
+                    text = modeHint,
                     fontFamily = JetBrainsMonoFontFamily,
                     fontSize = 10.sp,
-                    color = StudioColors.AccentCyan,
+                    color = StudioColors.AccentAmber,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(StudioColors.AccentCyanMuted)
-                        .border(1.dp, StudioColors.AccentCyan, RoundedCornerShape(3.dp))
-                        .padding(horizontal = 6.dp, vertical = 3.dp)
-                )
-            } else if (uiState.activeTool == StageTool.MASK) {
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "MASK EDIT MODE",
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontSize = 10.sp,
-                    color = StudioColors.AccentCyan,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(StudioColors.AccentCyanMuted)
-                        .border(1.dp, StudioColors.AccentCyan, RoundedCornerShape(3.dp))
-                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(StudioColors.SurfacePanel.copy(alpha = 0.9f))
+                        .border(1.dp, StudioColors.AccentAmber.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
                 )
             }
+
             if (dragHudText != null) {
-                Spacer(Modifier.width(6.dp))
                 Text(
                     text = dragHudText!!,
                     fontFamily = JetBrainsMonoFontFamily,
                     fontSize = 10.sp,
                     color = StudioColors.AccentAmber,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(StudioColors.SurfacePanel.copy(alpha = 0.94f))
-                        .border(1.dp, StudioColors.AccentAmber, RoundedCornerShape(3.dp))
-                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                        .border(1.dp, StudioColors.AccentAmber, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
                 )
             }
         }
 
-        // Bottom-left subtle Zoom % & Fit-to-Screen (Shift+Z) pill
+        // Bottom-left subtle Zoom % & Fit-to-Screen pill
         Row(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(8.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(StudioColors.SurfacePanel.copy(alpha = 0.9f))
-                .border(1.dp, StudioColors.BorderSubtle, RoundedCornerShape(4.dp))
+                .padding(12.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(StudioColors.SurfacePanel.copy(alpha = 0.88f))
+                .border(1.dp, StudioColors.BorderSubtle, RoundedCornerShape(8.dp))
                 .clickable { viewModel.resetStageView() }
-                .heightIn(min = 34.dp)
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .heightIn(min = 36.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
                 .testTag("stage_fit_to_screen"),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1089,9 +1060,9 @@ fun StageCanvasPanel(
                 },
                 modifier = Modifier.size(14.dp)
             )
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
-                text = "${(uiState.stageZoom * 100).toInt()}% · Fit",
+                text = "${(uiState.stageZoom * 100).toInt()}%  ·  Fit",
                 fontFamily = JetBrainsMonoFontFamily,
                 fontSize = 10.sp,
                 color = StudioColors.TextSecondary
@@ -1107,11 +1078,11 @@ fun StageCanvasPanel(
                 color = StudioColors.TextPrimary,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(StudioColors.SurfaceElevated.copy(alpha = 0.95f))
-                    .border(1.dp, StudioColors.AccentAmber.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .border(1.dp, StudioColors.AccentAmber.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }
     }

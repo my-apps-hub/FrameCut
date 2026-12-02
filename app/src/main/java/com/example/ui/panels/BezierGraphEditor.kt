@@ -90,16 +90,15 @@ fun BezierGraphEditor(
     Column(
         modifier = modifier
             .background(StudioColors.SurfacePanel)
-            .border(1.dp, StudioColors.BorderSubtle)
             .testTag("bezier_graph_editor")
-            .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (activeEntry == null) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "Add at least 2 keyframes on any property to edit its Cubic-Bezier curve.",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "Add at least 2 keyframes on any property to edit its Speed Graph curve.",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = StudioColors.TextMuted
                 )
             }
@@ -121,21 +120,21 @@ fun BezierGraphEditor(
                 modifier = Modifier
                     .weight(1f)
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                availableSpans.take(8).forEach { (label, ref, _) ->
+                availableSpans.take(10).forEach { (label, ref, _) ->
                     val isSelected = ref == spanRef
                     ToolPillButton(
                         label = label,
                         selected = isSelected,
-                        accentColor = StudioColors.AccentCyan,
+                        accentColor = StudioColors.AccentAmber,
                         onClick = {
                             viewModel.selectBezierSpan(ref.layerId, ref.property, ref.startKeyframeId, ref.endKeyframeId, openGraph = true)
                         }
                     )
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = String.format(
                     Locale.US,
@@ -143,7 +142,7 @@ fun BezierGraphEditor(
                     easing.x1, easing.y1, easing.x2, easing.y2
                 ),
                 fontFamily = JetBrainsMonoFontFamily,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = StudioColors.AccentAmber
             )
         }
@@ -153,7 +152,7 @@ fun BezierGraphEditor(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             CubicBezierEasing.PRESETS.forEach { (presetName, presetEasing) ->
                 val isMatch = hypot(easing.x1 - presetEasing.x1, easing.y1 - presetEasing.y1) < 0.02f &&
@@ -176,9 +175,9 @@ fun BezierGraphEditor(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(10.dp))
                 .background(StudioColors.BgDeep)
-                .border(1.dp, StudioColors.BorderStrong, RoundedCornerShape(4.dp))
+                .border(1.dp, StudioColors.BorderSubtle, RoundedCornerShape(10.dp))
                 .pointerInput(spanRef) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)

@@ -13,8 +13,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.parseColor("#0D0E11")),
-            navigationBarStyle = SystemBarStyle.dark(Color.parseColor("#0D0E11"))
+            statusBarStyle = SystemBarStyle.dark(Color.parseColor("#090A0D")),
+            navigationBarStyle = SystemBarStyle.dark(Color.parseColor("#090A0D"))
         )
         setContent {
             KineGraphTheme {
